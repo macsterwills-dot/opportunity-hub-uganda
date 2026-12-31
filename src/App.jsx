@@ -13,7 +13,7 @@ const categories = [
 ];
 
 const samples = [
-  { id: 'sample-1', listing_type: 'job', title: 'Sales and marketing assistant', category: 'Sales', location: 'Kampala', description: 'A growing local business is looking for an energetic person to help connect customers with useful products.', contact_phone: '+256 700 000000', status: 'approved', sample: true },
+  { id: 'sample-1', listing_type: 'job', title: 'Sales and marketing assistant', category: 'Sales', location: 'Kampala', description: 'A growing local business is looking for an energetic person to help connect customers with useful products.', status: 'approved', sample: true },
   { id: 'sample-2', listing_type: 'business', title: 'Fresh produce delivery', category: 'Small business', location: 'Wakiso', description: 'Fresh fruits and vegetables delivered to homes and small restaurants. Contact the owner for today’s selection.', contact_phone: '+256 700 000000', status: 'approved', sample: true },
   { id: 'sample-3', listing_type: 'service', title: 'Graphic design and poster creation', category: 'Creative services', location: 'Kampala', description: 'Affordable posters, social media graphics and business branding for small businesses.', contact_phone: '+256 700 000000', status: 'approved', sample: true },
 ];
@@ -49,7 +49,12 @@ function App() {
   }, [session]);
 
   async function loadProfile(user) {
-    const { data } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+    let { data } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+    if (!data) {
+      const fallback = { id: user.id, full_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Member', phone: user.user_metadata?.phone || '', account_types: ['job_seeker'] };
+      const created = await supabase.from('profiles').upsert(fallback).select('*').maybeSingle();
+      data = created.data || fallback;
+    }
     setProfile(data || null);
   }
 
@@ -152,7 +157,7 @@ function App() {
         <div className="search-controls"><label className="search-input"><span>⌕</span><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search jobs, businesses, skills..." /></label><label className="location-select"><span>⌖</span><select value={location} onChange={e => setLocation(e.target.value)}><option>All Uganda</option><option>Kampala</option><option>Wakiso</option><option>Entebbe</option><option>Mukono</option><option>Jinja</option><option>Mbarara</option><option>Gulu</option></select></label><button className="button button-primary search-button">Search</button></div>
         <div className="category-tabs">{categories.map(c => <button key={c.id} className={tab === c.id ? 'tab active' : 'tab'} onClick={() => setTab(c.id)}>{c.label}{c.id === 'all' && <span>{listings.length}</span>}</button>)}</div>
         <div className="listing-grid">
-          {visibleListings.map(item => <article className="listing-card" key={item.id}><div className="listing-top"><span className={'type-pill ' + item.listing_type}>{item.listing_type}</span><span className="listing-location">⌖ {item.location || 'Uganda'}</span></div><h3>{item.title}</h3><p>{item.description || 'Contact the poster to learn more about this opportunity.'}</p><div className="listing-meta"><span>{item.category || 'General'}</span><span>{item.sample ? 'Featured example' : new Date(item.created_at).toLocaleDateString()}</span></div><div className="listing-footer"><a className="contact-link" href={item.whatsapp_number || item.contact_phone ? 'https://wa.me/' + (item.whatsapp_number || item.contact_phone).replace(/[^0-9]/g, '') : '#'} target="_blank" rel="noreferrer">Contact on WhatsApp ↗</a><span className="verified">● Listed on Hub</span></div></article>)}
+          {visibleListings.map(item => <article className="listing-card" key={item.id}><div className="listing-top"><span className={'type-pill ' + item.listing_type}>{item.listing_type}</span><span className="listing-location">⌖ {item.location || 'Uganda'}</span></div><h3>{item.title}</h3><p>{item.description || 'Contact the poster to learn more about this opportunity.'}</p><div className="listing-meta"><span>{item.category || 'General'}</span><span>{item.sample ? 'Featured example' : new Date(item.created_at).toLocaleDateString()}</span></div><div className="listing-footer">{item.sample ? <span className="contact-link">Example listing</span> : <a className="contact-link" href={item.whatsapp_number || item.contact_phone ? 'https://wa.me/' + (item.whatsapp_number || item.contact_phone).replace(/[^0-9]/g, '') : '#'} target="_blank" rel="noreferrer">Contact on WhatsApp ↗</a>}<span className="verified">● Listed on Hub</span></div></article>)}
           {!visibleListings.length && <div className="empty-state"><span>⌕</span><h3>No matching opportunities yet</h3><p>Try another search or location. New opportunities are added as the community grows.</p><button className="button button-outline" onClick={() => { setSearch(''); setTab('all'); setLocation('All Uganda'); }}>Clear filters</button></div>}
         </div>
       </section>
